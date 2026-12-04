@@ -22,6 +22,7 @@ body{font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;background:#ee
 .subwrap{display:none}
 .subwrap.open{display:block}
 .tab.sub{padding:9px 22px 9px 40px;font-size:12px}
+.expbtn{float:right;padding:2px 10px;font-size:11px;line-height:1.6}
 .wrap{padding:16px 20px 40px;margin-left:196px}
 .toolbar{position:relative;background:#fff;border:1px solid #e3e9ed;border-radius:6px;padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .toolbar .lbl{color:#788992;font-size:12px}
@@ -157,6 +158,7 @@ tr:hover td{background:#fafcfc}
       <span class="lbl">显示极值</span>
       <label class="switch"><input type="checkbox" id="extChk"><span class="slider"></span></label>
       <div class="sep"></div>
+      <button class="btn" id="expData">导出当前数据</button>
       <span class="lbl" id="curRange"></span>
     </div>
     <div class="grid">
@@ -868,6 +870,39 @@ function drawSettle(){
   document.getElementById('setTable').innerHTML=h+'</tbody>';
 }
 drawSettle();
+
+/* ===== 导出功能 ===== */
+function dlFile(name,text){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a)}
+function csvRow(arr){return arr.map(function(v){v=(v==null?'':String(v)).replace(/\s+/g,' ').trim();return '"'+v.replace(/"/g,'""')+'"'}).join(',')}
+function exportTableEl(t,fname){var rows=[].slice.call(t.querySelectorAll('tr')).map(function(tr){return csvRow([].slice.call(tr.children).map(function(td){return td.textContent}))});dlFile(fname,rows.join('\r\n'))}
+function expBtn(fn){var b=document.createElement('button');b.className='btn expbtn';b.textContent='导出 CSV';b.onclick=function(e){e.stopPropagation();fn()};return b}
+function safeName(s){return (s||'表格').replace(/[\\/:*?"<>|\s]+/g,'_')}
+/* 页1：当前区间 24/96 点明细导出（含表头 22 列） */
+document.getElementById('expData').onclick=function(){
+  var src=mode==='96'?QUARTER:HOURLY;
+  if(!src){alert('数据尚未加载完成，请稍候再试');return}
+  var H=['时间','全网均价','呼包东','呼包西','日内价差','统调负荷预测','统调负荷实测','东送预测','东送实测','非市场出力预测','非市场出力实测','新能源预测','新能源实测','风电预测','风电实测','光伏预测','光伏实测','正备用','负备用','检修容量','市场供需比','新能源渗透率'];
+  var rows=[csvRow(H)].concat(dataRows().map(function(r){return csvRow(r)}));
+  dlFile('蒙西现货_'+mode+'点_'+dFrom+'至'+dTo+'.csv',rows.join('\r\n'));
+};
+/* 所有含表格的卡片标题栏自动挂导出按钮 */
+document.querySelectorAll('.card').forEach(function(card){
+  var t=card.querySelector('table');if(!t)return;
+  var h=card.querySelector('h2');if(!h)return;
+  var name=(h.firstChild&&h.firstChild.nodeType===3)?h.firstChild.textContent:h.textContent;
+  h.appendChild(expBtn(function(){exportTableEl(t,safeName(name)+'.csv')}));
+});
+/* 知识库：文件档案全量导出 */
+(function(){
+  var el=document.getElementById('kbFiles');if(!el)return;
+  var c=el.closest('.card');if(!c)return;
+  var h=c.querySelector('h2');if(!h)return;
+  h.appendChild(expBtn(function(){
+    var rows=[csvRow(['ID','省份','类别','子类','文件名','版本','发布','执行','状态','路径','标签'])];
+    KB.files.forEach(function(f){rows.push(csvRow([f.id,f.province,f.cat,f.subcat,f.title,f.version,f.issued,f.effective,f.status,f.file,(f.tags||[]).join(' ')]))});
+    dlFile('知识库文件档案.csv',rows.join('\r\n'));
+  }));
+})();
 </script>
 </body>
 </html>
